@@ -24,6 +24,7 @@ use ControleOnline\Repository\ContractRepository;
 
 use ControleOnline\Controller\GenerateContractController;
 use ControleOnline\Controller\SignContractController;
+use ControleOnline\Controller\ContractPdfFileController;
 use DateTime;
 
 
@@ -48,6 +49,16 @@ use DateTime;
             security: "is_granted('ROLE_HUMAN')",
             uriTemplate: '/contracts/{id}/sign',
             controller: SignContractController::class
+        ),
+        // The document as a PDF file to attach to a commercial request (app-community#1774).
+        new Post(
+            security: "is_granted('ROLE_HUMAN')",
+            uriTemplate: '/contracts/{id}/pdf-file',
+            controller: ContractPdfFileController::class,
+            read: true,
+            deserialize: false,
+            validate: false,
+            write: false
         )
     ]
 )]
