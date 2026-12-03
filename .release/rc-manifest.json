@@ -1,0 +1,14 @@
+{
+  "version": "1.0.5",
+  "rc": 1,
+  "branch": "rc/1.0.5-rc.1",
+  "baseMaster": "0d0ebb0408b0a64fc55671a64985e93689eef14b",
+  "baseTag": "v1.0.4",
+  "tasks": [
+    1774
+  ],
+  "frozen": true,
+  "repositories": {
+    "ControleOnline/api-platform-contract": "074fb876ff61559fd83e33d047103ab8439ed464"
+  }
+}
