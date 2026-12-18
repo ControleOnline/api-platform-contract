@@ -31,6 +31,9 @@ class SignatureService
         // Products can change after the draft was generated; sign the current version.
         $this->contractService->genetateFromModel($data);
 
+        // Resolve the provider first: without one the contract must not be
+        // flagged as "Waiting Signature" (ControleOnline/ui-crm#98, P0 item 4).
+        $this->signatureProvider = $this->getFactory($data);
 
         $data->setStatus(
             $this->statusService->discoveryStatus(
@@ -40,29 +43,22 @@ class SignatureService
             )
         );
 
-        $this->signatureProvider = $this->getFactory($data);
+        $document = ($this->signatureProvider->createDocument())
+            ->setFileName(
+                sprintf('Contrato-%s', $this->getContractContractorSignerName($data))
+            )
+            ->setContent(
+                $this->contractService->getContractPDFContent($data)
+            )
+            ->setDeadlineAt(
+                (new \DateTime('now'))
+                    ->add(new \DateInterval('P7D'))
+                    ->format('c')
+            );
 
-        if ($this->signatureProvider !== null) {
-
-
-            $document = ($this->signatureProvider->createDocument())
-                ->setFileName(
-                    sprintf('Contrato-%s', $this->getContractContractorSignerName($data))
-                )
-                ->setContent(
-                    $this->contractService->getContractPDFContent($data)
-                )
-                ->setDeadlineAt(
-                    (new \DateTime('now'))
-                        ->add(new \DateInterval('P7D'))
-                        ->format('c')
-                );
-
-            $data->setDocKey($document->getKey());
-            $this->addDocumentSignersFromContract($document, $data);
-            $this->signatureProvider->saveDocument($document);
-        }
-
+        $data->setDocKey($document->getKey());
+        $this->addDocumentSignersFromContract($document, $data);
+        $this->signatureProvider->saveDocument($document);
 
         $this->manager->persist($data);
         $this->manager->flush();
@@ -109,13 +105,31 @@ class SignatureService
         throw new \Exception('Company not found');
     }
 
-    private function getFactory(Contract $data): ?SignatureFactory
+    private function getFactory(Contract $data): SignatureFactory
     {
         $providerName =
             $this->getDefaultProviderFromConfig($data);
 
-        if ($providerName === null) {
-            return null;
+        $provider = self::resolveFactoryClass($providerName);
+
+        return new $provider(
+            $this->getProviderConfig($providerName)
+        );
+    }
+
+    /**
+     * Factory class for the company signature provider (`provider-signature`
+     * config, managed in the MANAGER app). Fails with a message the seller
+     * can act on instead of a technical "factory not found".
+     */
+    public static function resolveFactoryClass(?string $providerName): string
+    {
+        $providerName = trim((string) $providerName);
+        if ($providerName === '') {
+            throw new Exception(
+                'Nenhum provedor de assinatura configurado para a empresa. '
+                    . 'Peça ao gestor para configurá-lo no app MANAGER.'
+            );
         }
 
         $provider = sprintf(
@@ -124,12 +138,14 @@ class SignatureService
         );
 
         if (!class_exists($provider)) {
-            throw new \Exception('Signature provider factory not found');
+            throw new Exception(sprintf(
+                'O provedor de assinatura "%s" não está disponível. '
+                    . 'Peça ao gestor para revisar a configuração no app MANAGER.',
+                $providerName
+            ));
         }
 
-        return new $provider(
-            $this->getProviderConfig($providerName)
-        );
+        return $provider;
     }
 
     protected function addDocumentSignersFromContract(Document $document, Contract $contract)

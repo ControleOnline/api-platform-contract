@@ -28,7 +28,10 @@ class GenerateContractController
 
             return new JsonResponse($this->hydratorService->data($data, 'contract:read'), Response::HTTP_OK);
         } catch (Exception $e) {
-            return new JsonResponse($this->hydratorService->error($e));
+            return new JsonResponse(
+                $this->hydratorService->error($e),
+                ContractActionErrorStatus::for($e)
+            );
         }
     }
 }
